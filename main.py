@@ -2,6 +2,7 @@ from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
+import base64
 import io
 
 from sam3_service import Sam3Service
@@ -54,7 +55,17 @@ async def sam3_cutout(
     result.save(buf, format="PNG")
     buf.seek(0)
 
-    return StreamingResponse(
-        buf,
-        media_type="image/png"
-    )
+     # 4. 将二进制图片编码为 Base64 字符串
+    base64_str = base64.b64encode(buf.getvalue()).decode("utf-8")
+    # 可选：拼接完整的 Base64 URL 前缀（方便前端直接使用）
+    base64_url = f"data:image/png;base64,{base64_str}"
+
+    # 5. 返回 JSON 格式（包含 Base64 字符串）
+    return {
+        "code": 200,
+        "message": "success",
+        "data": {
+            # "base64_image": base64_str,  # 纯 Base64 编码（无前缀）
+            "base64_url": base64_url     # 带前缀的 Base64（前端可直接嵌入 img 标签）
+        }
+    }

@@ -1,11 +1,21 @@
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 import io
 
 from sam3_service import Sam3Service
 
 app = FastAPI(title="SAM3 Image Cutout API")
+
+# 允许所有域名访问
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    allow_credentials=True,
+)
 
 sam3_service: Sam3Service | None = None
 

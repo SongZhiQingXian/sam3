@@ -63,7 +63,7 @@ async def sam3_cutout(
     
     # 上传OSS
     files = {
-        "file": {"result.png", buf, "image/png"}
+        "file": ("result.png", buf, "image/png")
     }
     
     try:

@@ -4,8 +4,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 import base64
 import io
+import requests
+import asyncio
 
 from sam3_service import Sam3Service
+
+OSS_UPLOAD_URL = "https://xiaotu.geiqiutiyu.com/api/common/uploadAi"
+
+gpu_lock = asyncio.Lock() # 全局锁
 
 app = FastAPI(title="SAM3 Image Cutout API")
 
@@ -41,7 +47,7 @@ async def sam3_cutout(
     prompt: str = Form("clothes"),
 ):
     """
-    SAM3 抠图接口
+    SAM3 抠图接口（返回OSS URL）
     """
     image_bytes = await file.read()
     # image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
@@ -54,18 +60,36 @@ async def sam3_cutout(
     buf = io.BytesIO()
     result.save(buf, format="PNG")
     buf.seek(0)
+    
+    # 上传OSS
+    files = {
+        "file": {"result.png", buf, "image/png"}
+    }
+    
+    try:
+        resp = requests.post(OSS_UPLOAD_URL, files=files)
+        resp.raise_for_status()
+        oss_result = resp.json()
+        
+        full_url = oss_result["data"]['fullurl']
+        
+    except Exception as e:
+        return {
+            "code": 500,
+            "message": f"Failed to upload to OSS: {str(e)}",
+            "data": {}
+        }
 
-     # 4. 将二进制图片编码为 Base64 字符串
-    base64_str = base64.b64encode(buf.getvalue()).decode("utf-8")
-    # 可选：拼接完整的 Base64 URL 前缀（方便前端直接使用）
-    base64_url = f"data:image/png;base64,{base64_str}"
+    #  # 4. 将二进制图片编码为 Base64 字符串
+    # base64_str = base64.b64encode(buf.getvalue()).decode("utf-8")
+    # # 可选：拼接完整的 Base64 URL 前缀（方便前端直接使用）
+    # base64_url = f"data:image/png;base64,{base64_str}"
 
     # 5. 返回 JSON 格式（包含 Base64 字符串）
     return {
         "code": 200,
         "message": "success",
         "data": {
-            # "base64_image": base64_str,  # 纯 Base64 编码（无前缀）
-            "base64_url": base64_url     # 带前缀的 Base64（前端可直接嵌入 img 标签）
+            "base64_url": full_url     
         }
     }
